@@ -73,7 +73,7 @@ export function Spinner({ className = "" }: { className?: string }) {
   );
 }
 
-export const COPYRIGHT_HOLDERS = "Ritika Joshi and Anna Edwards";
+export const COPYRIGHT_HOLDERS = "Ritika Joshi and Ann Edwards";
 
 export function Footer() {
   return (
