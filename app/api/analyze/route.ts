@@ -30,7 +30,7 @@ export async function POST(req: Request) {
           await analyze(form, send);
         }
       } catch (err) {
-        console.error("[analyze]", err instanceof Error ? err.message : err);
+        console.error("[analyze]", err);
         send({ type: "error", message: friendlyError(err) });
       } finally {
         controller.close();
@@ -164,8 +164,11 @@ function cleanFacts(raw: Record<string, unknown>): LeaseFacts {
 
 function friendlyError(err: unknown): string {
   if (err instanceof UserError) return err.message;
-  const status = (err as { status?: number })?.status;
-  if (status === 401) return "The API key was rejected. Check ANTHROPIC_API_KEY in .env.local.";
+  const e = err as { status?: number; error?: { error?: { message?: string } }; message?: string };
+  const status = e?.status;
+  if (status === 401) return "The API key was rejected. Check ANTHROPIC_API_KEY.";
   if (status === 429 || status === 529) return "The service is busy. Wait a minute and try again.";
-  return "Something went wrong while checking your case. Try again, or try a sample case.";
+  if (status === 413) return "The upload is too large. Try a smaller PDF or fewer photos.";
+  const detail = e?.error?.error?.message || e?.message;
+  return `Something went wrong while checking your case${status ? ` (error ${status})` : ""}.${detail ? ` Details: ${detail.slice(0, 300)}` : ""} Try again, or try a sample case.`;
 }

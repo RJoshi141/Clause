@@ -82,28 +82,36 @@ export async function readDocuments(files: Upload[], photos: Upload[], intake: I
     ...(photos.length ? [{ type: "text" as const, text: "PHOTOS OF THE APARTMENT'S CONDITION:" }, ...photos.map(toBlock)] : []),
   ];
 
-  const res = await anthropic().messages.create({
-    model: MODEL,
-    max_tokens: 4000,
-    system:
-      "You read residential leases for tenants. Extract facts exactly as written; never guess values that aren't in the documents. Quote clauses verbatim.",
-    tools: [caseFileTool],
-    tool_choice: { type: "tool", name: "save_case_file" },
-    messages: [
-      {
-        role: "user",
-        content: [
-          ...blocks,
-          {
-            type: "text",
-            text: `These are a tenant's documents${photos.length ? " and photos of their apartment" : ""}. The unit is in ${placeLabel(place)} (${place.city === "sf" ? "California" : "New York"}). Their issue: ${issueLabel(intake.issue)}. "${intake.details}". Save the case file: pick the lease clauses most relevant to this issue and any that may conflict with ${place.cityName} or ${place.state} tenant law, and describe what the photos show about the unit's condition. If there's no lease, leave clauses empty.`,
-          },
-        ],
-      },
-    ],
-  });
+  // This model doesn't accept a forced tool_choice, so ask for the tool and nudge once if needed.
+  const messages: Anthropic.MessageParam[] = [
+    {
+      role: "user",
+      content: [
+        ...blocks,
+        {
+          type: "text",
+          text: `These are a tenant's documents${photos.length ? " and photos of their apartment" : ""}. The unit is in ${placeLabel(place)} (${place.city === "sf" ? "California" : "New York"}). Their issue: ${issueLabel(intake.issue)}. "${intake.details}". Call save_case_file: pick the lease clauses most relevant to this issue and any that may conflict with ${place.cityName} or ${place.state} tenant law, and describe what the photos show about the unit's condition. If there's no lease, leave clauses empty. Reply only with the save_case_file call.`,
+        },
+      ],
+    },
+  ];
 
-  const use = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  let use: Anthropic.ToolUseBlock | undefined;
+  for (let turn = 0; turn < 2 && !use; turn++) {
+    const res = await anthropic().messages.create({
+      model: MODEL,
+      max_tokens: 6000,
+      system:
+        "You read residential leases for tenants. Extract facts exactly as written; never guess values that aren't in the documents. Quote clauses verbatim. Always respond by calling the save_case_file tool.",
+      tools: [caseFileTool],
+      messages,
+    });
+    use = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === "save_case_file");
+    if (!use) {
+      messages.push({ role: "assistant", content: res.content });
+      messages.push({ role: "user", content: "Now call save_case_file with what you found." });
+    }
+  }
   return normalizeCaseFile(use?.input, files.length > 0);
 }
 
@@ -330,7 +338,6 @@ export async function writeBrief(
   ];
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: briefPrompt(intake, place, caseFile, records) }];
-  let force = false;
 
   for (let turn = 0; turn < 5; turn++) {
     const stream = anthropic().messages.stream({
@@ -339,7 +346,6 @@ export async function writeBrief(
       system: SYSTEM,
       tools,
       messages,
-      ...(force ? { tool_choice: { type: "tool" as const, name: "submit_brief" } } : {}),
     });
     stream.on("contentBlock", (block) => {
       if (block.type === "server_tool_use" && block.name === "web_search") {
@@ -356,8 +362,7 @@ export async function writeBrief(
 
     messages.push({ role: "assistant", content: msg.content });
     if (msg.stop_reason === "pause_turn") continue;
-    messages.push({ role: "user", content: "Call submit_brief now with the complete brief." });
-    force = true;
+    messages.push({ role: "user", content: "Stop searching. Call submit_brief now with the complete brief." });
   }
   throw new Error("The research didn't finish. Try again.");
 }
