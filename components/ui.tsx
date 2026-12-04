@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function Mark({ className = "" }: { className?: string }) {
@@ -69,5 +70,36 @@ export function Spinner({ className = "" }: { className?: string }) {
       <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity=".2" strokeWidth="2" />
       <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+export const COPYRIGHT_HOLDERS = "Ritika Joshi and Anna Edwards";
+
+export function Footer() {
+  return (
+    <footer className="no-print border-t border-rule">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 text-sm text-ink-3 sm:px-8 md:flex-row md:items-start md:justify-between">
+        <div className="max-w-md">
+          <Mark className="text-base text-ink" />
+          <p className="mt-2 leading-relaxed">
+            Legal information, not legal advice. For advice about your situation, talk to a tenant lawyer or a free tenant
+            counseling group.
+          </p>
+        </div>
+        <div className="md:text-right">
+          <nav aria-label="Legal" className="flex gap-5 md:justify-end">
+            <Link href="/terms/" className="font-medium text-ink-2 hover:text-ink">
+              Terms of Use
+            </Link>
+            <Link href="/privacy/" className="font-medium text-ink-2 hover:text-ink">
+              Privacy Policy
+            </Link>
+          </nav>
+          <p className="mt-3">
+            &copy; {new Date().getFullYear()} {COPYRIGHT_HOLDERS}. All rights reserved.
+          </p>
+        </div>
+      </div>
+    </footer>
   );
 }

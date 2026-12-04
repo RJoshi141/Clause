@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ISSUES, SUGGESTED_QUESTIONS, placeLabel, resolvePlace } from "@/lib/places";
 import type { IssueId, LandlordContact, LeaseFacts } from "@/lib/types";
-import { Button, Check, Header } from "./ui";
+import Link from "next/link";
+import { Button, Check, Footer, Header } from "./ui";
 import { LeaseSheet } from "./LeaseSheet";
 import { ISSUE_ICON } from "./icons";
 import { DEMO } from "@/lib/replay";
@@ -342,14 +343,24 @@ export function Intake({
                 {step < last ? (step === 3 && v.questions.length === 0 ? "Skip" : "Continue") : DEMO ? "See a sample answer" : "Get my answer"}
               </Button>
             </div>
+            {step === last && (
+              <p className="mt-4 text-right text-sm text-ink-3">
+                By continuing, you agree to the{" "}
+                <Link href="/terms/" className="underline underline-offset-2 hover:text-ink">
+                  Terms of Use
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy/" className="underline underline-offset-2 hover:text-ink">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+            )}
           </form>
         </div>
       </section>
 
-      <footer className="mx-auto max-w-6xl px-5 py-10 text-sm text-ink-3 sm:px-8">
-        Clause gives legal information, not legal advice. For advice about your situation, talk to a tenant lawyer or a
-        free tenant counseling group.
-      </footer>
+      <Footer />
     </div>
   );
 }
@@ -455,7 +466,7 @@ function Questions({ value, onChange }: { value: string[]; onChange: (q: string[
               type="button"
               aria-pressed={on}
               onClick={() => toggle(q)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] ring-1 transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-left text-[15px] ring-1 transition-colors ${
                 on ? "bg-ink text-white ring-ink" : "bg-paper ring-rule hover:ring-ink-3"
               }`}
             >
@@ -480,7 +491,7 @@ function Questions({ value, onChange }: { value: string[]; onChange: (q: string[
               add();
             }
           }}
-          placeholder="e.g. Can my landlord keep my deposit for cleaning?"
+          placeholder="e.g. Can they keep my deposit?"
           className={input}
         />
         <Button type="button" variant="quiet" onClick={add} disabled={draft.trim().length < 4}>

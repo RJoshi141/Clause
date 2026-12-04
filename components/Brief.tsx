@@ -5,7 +5,7 @@ import { glossaryFor } from "@/lib/glossary";
 import { CITY_LINKS, issueLabel, placeLabel } from "@/lib/places";
 import type { Answer, Result, Strength } from "@/lib/types";
 import { Explain, GlossaryProvider } from "./Term";
-import { Button, Check, ExtLink, Header } from "./ui";
+import { Button, Check, ExtLink, Footer, Header } from "./ui";
 import { IconHeading, SECTION_ICON } from "./icons";
 import { DEMO } from "@/lib/replay";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
@@ -329,9 +329,10 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
         <p className="mt-16 border-t border-rule pt-6 text-sm text-ink-3">
           Legal information, not legal advice. Checked on{" "}
           {new Date(result.checkedAt).toLocaleDateString("en-US", { dateStyle: "medium" })}. Before going to court, talk to a
-          tenant lawyer or a free tenant group.
+          tenant lawyer or a free tenant group. AI-generated answers can be wrong, so check the linked sources.
         </p>
       </main>
+      <Footer />
     </GlossaryProvider>
   );
 }

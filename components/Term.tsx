@@ -36,6 +36,16 @@ export function Term({ word, definition }: { word: string; definition: string })
   const [open, setOpen] = useState(false);
   const id = useId();
   const ref = useRef<HTMLSpanElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+
+  // Keep the definition on screen on narrow phones.
+  useEffect(() => {
+    if (!open || !pop.current) return;
+    const r = pop.current.getBoundingClientRect();
+    const overflow = r.right - (window.innerWidth - 12);
+    setShift(overflow > 0 ? -Math.min(overflow, r.left - 12) : 0);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +74,9 @@ export function Term({ word, definition }: { word: string; definition: string })
       {open && (
         <span
           id={id}
+          ref={pop}
           role="note"
+          style={{ translate: shift ? `${shift}px 0` : undefined }}
           className="absolute left-0 top-full z-20 mt-2 block w-72 max-w-[80vw] animate-[fadein_.15s_ease-out_both] rounded-xl bg-ink p-4 text-left text-[14px] font-normal leading-snug text-white shadow-xl motion-reduce:animate-none"
         >
           <span className="mb-1 block font-semibold">{word}</span>
