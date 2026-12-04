@@ -5,6 +5,9 @@ import { ISSUES, SUGGESTED_QUESTIONS, placeLabel, resolvePlace } from "@/lib/pla
 import type { IssueId, LandlordContact, LeaseFacts } from "@/lib/types";
 import { Button, Check, Header } from "./ui";
 import { LeaseSheet } from "./LeaseSheet";
+import { ISSUE_ICON } from "./icons";
+import { DEMO } from "@/lib/replay";
+import { Compass, FileText, ListChecks, MapPin, MessageCircleQuestion, MessageSquareText, Scale, Upload, type LucideIcon } from "lucide-react";
 
 export interface IntakeValues {
   issue: IssueId | "";
@@ -37,13 +40,19 @@ const EMPTY: IntakeValues = {
 const DOC_TYPES = "application/pdf,image/jpeg,image/png,image/webp";
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 
-const STEPS = [
-  { short: "Need", title: "What do you need help with?", hint: "Pick the closest one. You can add details next." },
-  { short: "Home", title: "Where do you live?", hint: "Your ZIP code decides which laws apply." },
-  { short: "Details", title: "Tell us what’s happening", hint: "A few sentences is plenty." },
-  { short: "Questions", title: "Anything you want answered?", hint: "Optional. Tap a common question or ask your own." },
-  { short: "Documents", title: "Add your lease and photos", hint: "Optional, but they make your answer specific to you." },
-] as const;
+const STEPS: { short: string; title: string; hint: string; icon: LucideIcon }[] = [
+  { short: "Need", title: "What do you need help with?", hint: "Pick the closest one. You can add details next.", icon: Compass },
+  { short: "Home", title: "Where do you live?", hint: "Your ZIP code decides which laws apply.", icon: MapPin },
+  { short: "Details", title: "Tell us what’s happening", hint: "A few sentences is plenty.", icon: MessageSquareText },
+  { short: "Questions", title: "Anything you want answered?", hint: "Optional. Tap a common question or ask your own.", icon: MessageCircleQuestion },
+  { short: "Documents", title: "Add your lease and photos", hint: "Optional, but they make your answer specific to you.", icon: FileText },
+];
+
+const HOW: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: Upload, title: "Tell us what’s wrong", body: "Pick your issue, add your lease or photos, and ask your own questions." },
+  { icon: Scale, title: "We check the law", body: "Your lease against current city and state rules, plus your building’s record." },
+  { icon: ListChecks, title: "You get a plan", body: "Plain answers, what to do first, and where to file if it comes to that." },
+];
 
 export function Intake({
   onSubmit,
@@ -133,13 +142,35 @@ export function Intake({
         <LeaseSheet />
       </section>
 
+      {/* How it works */}
+      <section aria-labelledby="how-h" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+        <h2 id="how-h" className="sr-only">
+          How it works
+        </h2>
+        <ol className="grid gap-8 sm:grid-cols-3 sm:gap-10">
+          {HOW.map((h, i) => (
+            <li key={h.title} className="flex gap-4">
+              <span aria-hidden className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-paper text-pen ring-1 ring-rule">
+                <h.icon className="size-5" strokeWidth={1.9} />
+                <span className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white">{i + 1}</span>
+              </span>
+              <span>
+                <span className="block font-semibold">{h.title}</span>
+                <span className="mt-1 block text-[15px] leading-relaxed text-ink-2">{h.body}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       {/* Stepper */}
       <section ref={formRef} className="scroll-mt-2 border-t border-rule bg-paper/60">
         <div className="mx-auto max-w-2xl px-5 py-12 sm:px-8 sm:py-16">
           <Progress step={step} onJump={(i) => i < step && setStep(i)} />
 
           <form onSubmit={next} noValidate className="mt-10">
-            <h2 ref={headingRef} tabIndex={-1} className="text-[1.75rem] font-bold leading-tight tracking-[-0.02em] outline-none sm:text-3xl">
+            <h2 ref={headingRef} tabIndex={-1} className="flex items-center gap-3.5 text-[1.75rem] font-bold leading-tight tracking-[-0.02em] outline-none sm:text-3xl">
+              <StepIcon icon={STEPS[step].icon} />
               {STEPS[step].title}
             </h2>
             <p className="mt-2 text-ink-2">{STEPS[step].hint}</p>
@@ -166,12 +197,15 @@ export function Intake({
                           className="peer sr-only"
                         />
                         <span
-                          className={`flex h-full flex-col rounded-xl px-4 py-3 ring-1 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pen ${
-                            on ? "bg-ink ring-ink" : "bg-paper ring-rule hover:ring-ink-3"
+                          className={`flex h-full items-center gap-3.5 rounded-xl px-4 py-3 ring-1 transition-all duration-200 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pen active:scale-[.985] ${
+                            on ? "bg-ink ring-ink" : "bg-paper ring-rule hover:-translate-y-px hover:shadow-[0_6px_16px_-10px_rgba(21,32,43,.35)] hover:ring-ink-3"
                           }`}
                         >
-                          <span className={`text-[15px] font-semibold ${on ? "text-white" : ""}`}>{i.label}</span>
-                          <span className={`mt-0.5 text-sm ${on ? "text-white/70" : "text-ink-3"}`}>{i.hint}</span>
+                          <IssueIcon id={i.id} on={on} />
+                          <span className="min-w-0">
+                            <span className={`block text-[15px] font-semibold ${on ? "text-white" : ""}`}>{i.label}</span>
+                            <span className={`mt-0.5 block text-sm ${on ? "text-white/70" : "text-ink-3"}`}>{i.hint}</span>
+                          </span>
                         </span>
                       </label>
                       );
@@ -285,6 +319,11 @@ export function Intake({
                 ))}
               </ul>
             )}
+            {DEMO && step === last && (
+              <p className="mt-6 rounded-lg bg-hl-soft px-4 py-3 text-[15px]">
+                This is the demo site, so you&rsquo;ll see a sample answer for your city. Nothing you entered is sent anywhere.
+              </p>
+            )}
             {error && step === last && (
               <p role="alert" className="mt-6 rounded-lg bg-red-soft px-4 py-3 text-[15px] text-red">
                 {error}
@@ -300,7 +339,7 @@ export function Intake({
                 <span />
               )}
               <Button type="submit" className="px-7 py-3 text-base">
-                {step < last ? (step === 3 && v.questions.length === 0 ? "Skip" : "Continue") : "Get my answer"}
+                {step < last ? (step === 3 && v.questions.length === 0 ? "Skip" : "Continue") : DEMO ? "See a sample answer" : "Get my answer"}
               </Button>
             </div>
           </form>
@@ -312,6 +351,23 @@ export function Intake({
         free tenant counseling group.
       </footer>
     </div>
+  );
+}
+
+function StepIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-pen text-white">
+      <Icon className="size-5" strokeWidth={2} />
+    </span>
+  );
+}
+
+function IssueIcon({ id, on }: { id: IssueId; on: boolean }) {
+  const Icon = ISSUE_ICON[id];
+  return (
+    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors ${on ? "bg-white/15 text-hl" : "bg-pen-soft text-pen"}`}>
+      <Icon className="size-[18px]" strokeWidth={1.9} />
+    </span>
   );
 }
 

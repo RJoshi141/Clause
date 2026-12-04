@@ -6,6 +6,9 @@ import { CITY_LINKS, issueLabel, placeLabel } from "@/lib/places";
 import type { Answer, Result, Strength } from "@/lib/types";
 import { Explain, GlossaryProvider } from "./Term";
 import { Button, Check, ExtLink, Header } from "./ui";
+import { IconHeading, SECTION_ICON } from "./icons";
+import { DEMO } from "@/lib/replay";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
 const STRENGTH: Record<Strength, { label: string; dot: string }> = {
   clear: { label: "Clear right", dot: "bg-green" },
@@ -95,15 +98,19 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
           <p className="mt-4 text-lg leading-relaxed text-ink-2">
             <Explain>{brief.summary}</Explain>
           </p>
-          {result.sample && <p className="mt-3 text-sm text-ink-3">The tenant and building are invented; the law is real.</p>}
+          {result.sample && (
+            <p className="mt-3 text-sm text-ink-3">
+              The tenant and building are invented; the law is real.{DEMO ? " Live checks of your own lease run in the full app." : ""}
+            </p>
+          )}
         </section>
 
         {/* Answers to their questions */}
         {brief.answers.length > 0 && (
           <section aria-labelledby="asked-h" className="mb-6">
-            <h2 id="asked-h" className="mb-3 text-[15px] font-semibold text-ink-2">
+            <IconHeading as="h2" id="asked-h" icon={SECTION_ICON.asked} className="mb-4 text-lg font-bold tracking-[-0.01em]">
               You asked
-            </h2>
+            </IconHeading>
             <ul className="space-y-3">
               {brief.answers.map((a, i) => (
                 <li key={i} className="rounded-2xl bg-paper p-5 ring-1 ring-rule">
@@ -131,7 +138,10 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
         {first && (
           <section aria-labelledby="first-h" className="rounded-2xl bg-ink p-6 text-white sm:p-7">
             <p id="first-h" className="flex flex-wrap items-baseline justify-between gap-2 text-[15px]">
-              <span className="font-semibold text-hl">Do this first</span>
+              <span className="inline-flex items-center gap-2 font-semibold text-hl">
+                <SECTION_ICON.first aria-hidden className="size-4" strokeWidth={2.2} />
+                Do this first
+              </span>
               {first.when && <span className="text-sm text-white/60">{first.when}</span>}
             </p>
             <p className="mt-2 text-xl font-semibold tracking-[-0.01em]">{first.title}</p>
@@ -162,10 +172,11 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => go(t.id)}
                 onKeyDown={(e) => onTabKey(e, i)}
-                className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3.5 text-[15px] transition-colors ${
+                className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-3.5 text-[15px] transition-colors ${
                   tab === t.id ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"
                 }`}
               >
+                <TabIcon id={t.id} active={tab === t.id} />
                 {t.label}
                 {t.count ? (
                   <span className={`rounded-full px-1.5 text-xs tabular-nums ${tab === t.id ? "bg-ink text-white" : "bg-rule text-ink-2"}`}>{t.count}</span>
@@ -198,7 +209,9 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
           <div {...panel("building")}>
             <BuildingView result={result} />
             <section className="mt-10">
-              <h3 className="font-semibold">Look it up yourself</h3>
+              <IconHeading icon={SECTION_ICON.lookup} className="text-lg font-bold tracking-[-0.01em]">
+                Look it up yourself
+              </IconHeading>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                 {links.lookup.map((l) => (
                   <ActionLink key={l.url} {...l} />
@@ -213,7 +226,9 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
             <Checklist steps={brief.steps} />
 
             <section className="mt-12">
-              <h3 className="text-xl font-bold tracking-[-0.01em]">Report it or file</h3>
+              <IconHeading icon={SECTION_ICON.file} className="text-xl font-bold tracking-[-0.01em]">
+                Report it or file
+              </IconHeading>
               {brief.complaint && (
                 <div className="mt-4 rounded-2xl bg-paper p-5 ring-1 ring-rule">
                   <div className="flex items-center justify-between gap-4">
@@ -233,7 +248,7 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
             </section>
 
             {brief.letter && (
-              <Fold title="Letter to your landlord" sub="Putting it in writing creates a record.">
+              <Fold icon={SECTION_ICON.letter} title="Letter to your landlord" sub="Putting it in writing creates a record.">
                 <div className="print-plain relative rounded-[3px] bg-paper p-6 shadow-[0_1px_0_#c9cfca,0_18px_40px_-20px_rgba(21,32,43,.28)] sm:p-8">
                   <Button variant="quiet" onClick={() => copy("letter")} className="no-print absolute right-4 top-4 px-4 py-1.5 text-sm">
                     {copied === "letter" ? <><Check className="size-4 text-green" /> Copied</> : "Copy letter"}
@@ -254,7 +269,7 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
             )}
 
             {brief.options.length > 0 && (
-              <Fold title="If it still isn’t fixed" sub={`${brief.options.length} formal routes. Most don’t need a lawyer.`}>
+              <Fold icon={SECTION_ICON.court} title="If it still isn’t fixed" sub={`${brief.options.length} formal routes. Most don’t need a lawyer.`}>
                 <ul className="divide-y divide-rule border-y border-rule">
                   {brief.options.map((o, i) => (
                     <li key={i} className="py-4">
@@ -298,7 +313,7 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
               ))}
             </ul>
             {brief.sources.length > 0 && (
-              <Fold title="Sources" sub={`${brief.sources.length} official pages and laws`}>
+              <Fold icon={SECTION_ICON.sources} title="Sources" sub={`${brief.sources.length} official pages and laws`}>
                 <ul className="space-y-1.5 text-[15px]">
                   {brief.sources.map((s, i) => (
                     <li key={i}>
@@ -321,6 +336,11 @@ export function Brief({ result, onReset }: { result: Result; onReset: () => void
   );
 }
 
+function TabIcon({ id, active }: { id: TabId; active: boolean }) {
+  const Icon = SECTION_ICON[id];
+  return <Icon aria-hidden className={`size-[17px] transition-colors ${active ? "text-pen" : "text-ink-3"}`} strokeWidth={1.9} />;
+}
+
 function Intro({ children }: { children: React.ReactNode }) {
   return <p className="mb-6 text-ink-2">{children}</p>;
 }
@@ -333,13 +353,18 @@ function Chevron() {
   );
 }
 
-function Fold({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+function Fold({ icon: Icon, title, sub, children }: { icon: LucideIcon; title: string; sub: string; children: React.ReactNode }) {
   return (
     <details className="group mt-8 border-t border-rule pt-2">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
-        <span>
-          <span className="block text-lg font-bold tracking-[-0.01em]">{title}</span>
-          <span className="block text-[15px] text-ink-2">{sub}</span>
+        <span className="flex items-start gap-3">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-pen-soft text-pen">
+            <Icon className="size-[18px]" strokeWidth={1.9} />
+          </span>
+          <span>
+            <span className="block text-lg font-bold tracking-[-0.01em]">{title}</span>
+            <span className="block text-[15px] text-ink-2">{sub}</span>
+          </span>
         </span>
         <Chevron />
       </summary>
@@ -355,15 +380,13 @@ function ActionLink({ label, detail, url }: { label: string; detail: string; url
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="group flex h-full items-start justify-between gap-3 rounded-2xl bg-paper p-4 ring-1 ring-rule transition-shadow hover:ring-pen"
+        className="group flex h-full items-start justify-between gap-3 rounded-2xl bg-paper p-4 ring-1 ring-rule transition-all hover:-translate-y-px hover:shadow-[0_8px_20px_-12px_rgba(43,68,200,.45)] hover:ring-pen"
       >
         <span>
           <span className="block font-semibold text-ink group-hover:text-pen">{label}</span>
           <span className="mt-0.5 block text-sm text-ink-2">{detail}</span>
         </span>
-        <svg viewBox="0 0 16 16" aria-hidden className="mt-1 size-4 shrink-0 text-ink-3 group-hover:text-pen" fill="none" stroke="currentColor" strokeWidth="1.75">
-          <path d="M6 3h7v7M13 3 4 12" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ArrowUpRight aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-pen" />
         <span className="sr-only">(opens in a new tab)</span>
       </a>
     </li>
@@ -436,7 +459,9 @@ function LeaseView({ result }: { result: Result }) {
 
       {caseFile.conditions.length > 0 && (
         <section className="mb-8">
-          <h3 className="mb-2 font-semibold">From your photos</h3>
+          <IconHeading icon={SECTION_ICON.photos} className="mb-3 text-lg font-bold tracking-[-0.01em]">
+            From your photos
+          </IconHeading>
           <ul className="space-y-1.5">
             {caseFile.conditions.map((c, i) => (
               <li key={i} className="flex gap-2.5 text-[15px] text-ink-2">
@@ -542,8 +567,11 @@ function BuildingView({ result }: { result: Result }) {
 
       {lists.map((r, i) => (
         <section key={i} className="mt-8 rounded-2xl bg-paper p-5 ring-1 ring-rule">
-          <p className="text-sm text-ink-3">
-            Who runs it, from <ExtLink href={r.sourceUrl}>{r.source}</ExtLink>
+          <p className="flex items-center gap-2 text-sm text-ink-3">
+            <SECTION_ICON.building aria-hidden className="size-4 text-pen" />
+            <span>
+              Who runs it, from <ExtLink href={r.sourceUrl}>{r.source}</ExtLink>
+            </span>
           </p>
           <ul className="mt-2 space-y-1">
             {r.lines.map((l, j) => {

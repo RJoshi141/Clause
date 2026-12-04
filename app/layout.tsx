@@ -5,10 +5,13 @@ import "@fontsource/ibm-plex-serif/400-italic.css";
 import "@fontsource/ibm-plex-serif/500.css";
 import "./globals.css";
 
+const description =
+  "Tell us what's wrong with your rental. Clause checks your lease against San Francisco or New York City law and tells you what to do first.";
+
 export const metadata: Metadata = {
-  title: "Clause: know your rights as a renter",
-  description:
-    "Upload your lease, describe the problem, and see your rights under current San Francisco or New York City law, with next steps.",
+  title: "Clause: know what your landlord owes you",
+  description,
+  openGraph: { title: "Clause", description, type: "website" },
 };
 
 export const viewport: Viewport = { themeColor: "#eceeeb" };

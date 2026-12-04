@@ -1,7 +1,7 @@
 import { readDocuments, writeBrief, type Upload } from "@/lib/ai";
 import { resolvePlace } from "@/lib/places";
 import { lookupBuilding } from "@/lib/records";
-import { SAMPLES } from "@/lib/samples";
+import { replaySample } from "@/lib/replay";
 import type { CaseFile, Intake, IssueId, LandlordContact, LeaseFacts, StreamEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -10,8 +10,6 @@ export const maxDuration = 300;
 const MAX_FILES = 10;
 const MAX_BYTES = 24 * 1024 * 1024;
 const ACCEPTED = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"]);
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Streams newline-delimited JSON events so the UI can show each step as it
@@ -134,28 +132,7 @@ async function analyze(form: FormData, send: (e: StreamEvent) => void) {
 
 /** Replays a sample case with realistic pacing, for demos without an API key. */
 async function playSample(which: "nyc" | "sf", send: (e: StreamEvent) => void) {
-  const s = SAMPLES[which];
-  const queries =
-    which === "nyc"
-      ? ["NYC heat season requirements HPD", "NY Real Property Law 227-e breaking a lease", "418 Halsey Example St Brooklyn landlord reviews"]
-      : ["San Francisco DBI inspection mold leak", "SF short-term rental rules tenants sublet", "2290 Example Ave San Francisco tenant reviews"];
-
-  send({ type: "step", id: "place", state: "done", note: `${s.place.neighborhood}, ${which === "sf" ? "San Francisco" : s.place.borough}` });
-  send({ type: "step", id: "lease", state: "active" });
-  send({ type: "step", id: "records", state: "active" });
-  await wait(1400);
-  send({ type: "step", id: "records", state: "done", note: `${s.records.reduce((n, r) => n + r.total, 0)} city records found` });
-  await wait(900);
-  send({ type: "step", id: "lease", state: "done", note: `${s.caseFile.clauses.filter((c) => c.concern !== "ok").length} clauses to look at, ${s.caseFile.conditions.length ? "photos reviewed" : "no photos"}` });
-  send({ type: "step", id: "research", state: "active" });
-  for (const q of queries) {
-    await wait(1100);
-    send({ type: "search", query: q });
-  }
-  await wait(1200);
-  send({ type: "step", id: "research", state: "done", note: `${queries.length} searches` });
-  send({ type: "step", id: "brief", state: "done" });
-  send({ type: "result", result: { ...s, checkedAt: new Date().toISOString() } });
+  for await (const e of replaySample(which)) send(e);
 }
 
 class UserError extends Error {}

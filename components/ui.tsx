@@ -33,7 +33,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-semibold transition-all duration-150 active:scale-[.97] disabled:cursor-not-allowed disabled:active:scale-100 ${styles} ${className}`}
     >
       {children}
     </button>

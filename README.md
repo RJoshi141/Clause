@@ -26,9 +26,18 @@ npm run dev
 
 Open http://localhost:3000. Without a key, the two sample cases still work (**See a sample case**).
 
+## Demo on GitHub Pages
+
+GitHub Pages only serves static files, so the Pages build is a demo: the full flow works, and it shows a sample answer for the visitor's city. Live checks need the server (run locally, or deploy to a host that runs Next.js, like Vercel, with `ANTHROPIC_API_KEY` set there).
+
+1. In the repo on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Push to `main`. The workflow in `.github/workflows/pages.yml` builds and publishes to `https://<user>.github.io/<repo>/`.
+
+To try the Pages build locally: `npm run build:pages`, then serve the `out` folder.
+
 ## Stack
 
-- Next.js (App Router) + TypeScript + Tailwind CSS
+- Next.js (App Router) + TypeScript + Tailwind CSS + Lucide icons
 - Anthropic API: document reading, web search tool, structured output via tool use
 - NYC Open Data and DataSF (Socrata)
 

@@ -371,9 +371,22 @@ export async function writeBrief(
 
 type Obj = Record<string, unknown>;
 
+// Tool-call markup the model sometimes leaks into a string value,
+// e.g. `<parameter name="summary">text</parameter>`.
+const MARKUP = /<\/?(?:[a-z]+:)?(?:parameter|invoke|function_calls)\b[^>]*>/gi;
+
+/** Turns `<parameter name="a">x</parameter><parameter name="b">[...]</parameter>` into { a: "x", b: [...] }. */
+function parseParams(t: string): Obj | null {
+  const re = /<(?:[a-z]+:)?parameter\s+name="([^"]+)">([\s\S]*?)(?=<\/?(?:[a-z]+:)?parameter\b|$)/gi;
+  const out: Obj = {};
+  for (const m of t.matchAll(re)) out[m[1]] = parseMaybe(m[2].replace(MARKUP, "").trim());
+  return Object.keys(out).length ? out : null;
+}
+
 function parseMaybe(v: unknown): unknown {
   if (typeof v !== "string") return v;
   const t = v.trim();
+  if (/<(?:[a-z]+:)?parameter\s+name=/i.test(t)) return parseParams(t) ?? t.replace(MARKUP, "").trim();
   if (!/^[[{]/.test(t)) return v;
   try {
     return JSON.parse(t);
@@ -395,7 +408,7 @@ function obj(v: unknown): Obj {
 }
 
 function str(v: unknown): string {
-  if (typeof v === "string") return v.trim();
+  if (typeof v === "string") return v.replace(MARKUP, "").replace(/\s{2,}/g, " ").trim();
   if (typeof v === "number") return String(v);
   return "";
 }
@@ -470,7 +483,7 @@ export function normalizeBrief(raw: unknown): Brief {
       }))
       .filter((f) => f.clause && f.problem),
     building: {
-      summary: str(building.summary) || (typeof b.building === "string" ? b.building : ""),
+      summary: str(building.summary) || (typeof b.building === "string" ? str(b.building) : ""),
       signals: list(building.signals)
         .map((s) => ({
           label: str(s.label),
