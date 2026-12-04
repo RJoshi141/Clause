@@ -10,16 +10,31 @@ export interface Place {
 }
 
 export type IssueId =
-  | "heat"
-  | "repairs"
-  | "pests"
+  | "conditions"
+  | "mold"
   | "deposit"
-  | "rent-increase"
   | "eviction"
-  | "entry"
-  | "other";
+  | "cant-pay"
+  | "harassment"
+  | "noise"
+  | "esa"
+  | "rent-increase"
+  | "landlord"
+  | "not-sure";
 
 export type LandlordContact = "not-yet" | "verbally" | "in-writing";
+
+export interface LeaseFacts {
+  tenantName?: string;
+  landlord?: string;
+  leaseStart?: string;
+  leaseEnd?: string;
+  monthToMonth?: boolean;
+  rentNow?: string;
+  rentStart?: string;
+  deposit?: string;
+  originalTenant?: "yes" | "no" | "unsure";
+}
 
 export interface Intake {
   zip: string;
@@ -29,6 +44,8 @@ export interface Intake {
   details: string;
   startedOn?: string;
   contacted: LandlordContact;
+  questions: string[];
+  facts: LeaseFacts;
 }
 
 export type Concern = "ok" | "review" | "conflict";
@@ -53,6 +70,8 @@ export interface CaseFile {
   leaseType?: string;
   rentRegulation?: string;
   clauses: LeaseClause[];
+  /** What the tenant's photos show about the unit's condition. */
+  conditions: string[];
   hasLease: boolean;
 }
 
@@ -106,6 +125,13 @@ export interface Contact {
   url?: string;
 }
 
+export interface Answer {
+  question: string;
+  verdict: "yes" | "no" | "depends";
+  answer: string;
+  citation?: Citation;
+}
+
 export interface Brief {
   headline: string;
   summary: string;
@@ -116,6 +142,9 @@ export interface Brief {
   steps: Step[];
   contacts: Contact[];
   letter: string;
+  /** Short description ready to paste into a 311 or agency complaint. */
+  complaint: string;
+  answers: Answer[];
   sources: { title: string; url: string }[];
 }
 
@@ -126,6 +155,8 @@ export interface RecordsSummary {
   total: number;
   open?: number;
   lines: string[];
+  /** "list" records (like owner registration) show names instead of a count. */
+  kind?: "count" | "list";
 }
 
 export interface Result {

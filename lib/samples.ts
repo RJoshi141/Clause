@@ -20,11 +20,13 @@ export const SAMPLES: Record<"nyc" | "sf", Result> = {
       zip: "11216",
       address: "418 Halsey Example St",
       unit: "Apt 3R",
-      issue: "heat",
+      issue: "conditions",
       details:
         "The radiators have been cold most nights since November 18. It gets down to about 58 in the bedroom. I texted the super twice and he said the boiler is 'being looked at.'",
       startedOn: "2026-11-18",
       contacted: "verbally",
+      questions: ["Can I have a guest stay for 5 days?", "What would it cost to break my lease today?"],
+      facts: { leaseStart: "2026-08-01", leaseEnd: "2027-07-31", rentNow: "$2,650", rentStart: "$2,650", deposit: "$5,300", originalTenant: "yes" },
     },
     place: resolvePlace("11216")!,
     caseFile: {
@@ -39,6 +41,7 @@ export const SAMPLES: Record<"nyc" | "sf", Result> = {
       leaseEnd: "Jul 31, 2027",
       leaseType: "12-month fixed term",
       rentRegulation: "Not stated in the lease",
+      conditions: ["Thermometer on the bedroom wall reads 58°F"],
       clauses: [
         {
           title: "Heat interruptions",
@@ -92,11 +95,19 @@ export const SAMPLES: Record<"nyc" | "sf", Result> = {
         total: 31,
         lines: ["2026-11-24: apartment only (open)", "2026-11-20: entire building (closed)"],
       },
+      {
+        source: "HPD building registration",
+        sourceUrl: "https://hpdonline.nyc.gov/hpdonline/",
+        found: true,
+        total: 2,
+        kind: "list",
+        lines: ["Owner (company): Halsey Example Holdings LLC", "Managing agent: Example Property Management"],
+      },
     ],
     brief: {
       headline: "Your landlord is breaking NYC's heat law, and the lease can't excuse it.",
       summary:
-        "From October through May, your apartment has to stay at 62°F or warmer overnight, and 58°F is below that. Report it to 311 tonight, put your complaint in writing, and keep a temperature log. If the heat isn't fixed, you can bring an HP action in Housing Court to get an order for repairs.",
+        "Your apartment must stay at 62°F or warmer overnight, and you're at 58°F. Report it to 311 tonight and put your complaint in writing.",
       rights: [
         {
           title: "Heat at night, all season",
@@ -224,6 +235,23 @@ export const SAMPLES: Record<"nyc" | "sf", Result> = {
         { name: "NYC Tenant Helpline", helpsWith: "Free legal advice, and Right to Counsel screening if you face eviction", phone: "311" },
         { name: "Met Council on Housing", helpsWith: "Tenant hotline and organizing help", url: "https://www.metcouncilonhousing.org" },
       ],
+      complaint:
+        "No heat at night in apartment 3R, 418 Halsey Example St, Brooklyn 11216, since November 18, 2026. Indoor temperature measured around 58°F overnight. The superintendent was told and it has not been fixed.",
+      answers: [
+        {
+          question: "Can I have a guest stay for 5 days?",
+          verdict: "yes",
+          answer: "Short guest stays are fine. New York law also lets you live with immediate family plus one more person, whatever the lease says.",
+          citation: { label: "NY Real Property Law §235-f", url: leg.rpl("235-F") },
+        },
+        {
+          question: "What would it cost to break my lease today?",
+          verdict: "depends",
+          answer:
+            "Worst case about $21,200 (8 months left at $2,650), but your landlord must try to re-rent, and you only owe rent until someone moves in. Give written notice and offer to help find a replacement.",
+          citation: { label: "NY Real Property Law §227-e", url: leg.rpl("227-E") },
+        },
+      ],
       letter: `[Date]
 
 Halsey Example Holdings LLC
@@ -259,11 +287,13 @@ Jordan Reyes`,
       zip: "94110",
       address: "2290 Example Ave",
       unit: "Unit 4",
-      issue: "repairs",
+      issue: "mold",
       details:
         "Our bathroom ceiling has leaked for six weeks and there's black mold spreading around the vent. The property manager keeps saying someone will come 'next week.'",
       startedOn: "2026-10-20",
       contacted: "in-writing",
+      questions: ["Can I sublet my apartment on Airbnb?"],
+      facts: { leaseStart: "2025-03-01", monthToMonth: true, rentNow: "$3,400", rentStart: "$3,200", deposit: "$3,400", originalTenant: "yes" },
     },
     place: resolvePlace("94110")!,
     caseFile: {
@@ -278,6 +308,7 @@ Jordan Reyes`,
       leaseEnd: "Month-to-month after Feb 28, 2026",
       leaseType: "Month-to-month",
       rentRegulation: "Building built 1924, likely covered by SF rent control",
+      conditions: ["Water stain about 2 feet wide on the bathroom ceiling", "Black mold spreading around the exhaust vent"],
       clauses: [
         {
           title: "Waiver of repair remedies",
@@ -313,9 +344,9 @@ Jordan Reyes`,
       },
     ],
     brief: {
-      headline: "Spreading mold and a six-week leak make your unit substandard, and you have real leverage.",
+      headline: "Your unit is legally substandard, and you have real leverage.",
       summary:
-        "California law treats visible mold and water leaks as habitability problems, and your lease can't waive your remedies. Request a city inspection from DBI, which can order the repair. A Rent Board petition can lower your rent for the weeks it wasn't fixed.",
+        "Visible mold and leaks are habitability problems, and your lease can't waive your remedies. Ask DBI to inspect: only an inspector can order the repair.",
       rights: [
         {
           title: "A unit that's fit to live in",
@@ -410,6 +441,17 @@ Jordan Reyes`,
         { name: "SF Tenants Union", helpsWith: "Free tenant counseling", url: "https://sftu.org" },
         { name: "Housing Rights Committee of SF", helpsWith: "Counseling and help with repair problems", url: "https://www.hrcsf.org" },
         { name: "SF 311", helpsWith: "Routing building complaints to DBI", phone: "311" },
+      ],
+      complaint:
+        "Ongoing water leak from the bathroom ceiling and spreading black mold around the exhaust vent at 2290 Example Ave, Unit 4, San Francisco 94110, since October 20, 2026. The property manager was notified in writing and has not made repairs.",
+      answers: [
+        {
+          question: "Can I sublet my apartment on Airbnb?",
+          verdict: "depends",
+          answer:
+            "Probably not. SF hosts must register with the city and the unit must be their primary residence, and your lease may forbid subletting; an unapproved sublet can be grounds for eviction.",
+          citation: { label: "SF Admin. Code ch. 41A (short-term rentals)" },
+        },
       ],
       letter: `[Date]
 

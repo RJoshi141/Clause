@@ -16,6 +16,7 @@ export default function Home() {
   const [searches, setSearches] = useState<string[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string>();
+  const [lastIntake, setLastIntake] = useState<IntakeValues>();
 
   async function run(body: FormData, label: string) {
     setError(undefined);
@@ -65,19 +66,24 @@ export default function Home() {
   }
 
   function submit(v: IntakeValues) {
+    setLastIntake(v);
     const fd = new FormData();
     for (const k of ["zip", "address", "unit", "issue", "details", "startedOn", "contacted"] as const) fd.set(k, v[k]);
+    fd.set("questions", JSON.stringify(v.questions));
+    fd.set("facts", JSON.stringify(v.facts));
     v.files.forEach((f) => fd.append("files", f));
+    v.photos.forEach((f) => fd.append("photos", f));
     run(fd, [v.address, v.unit].filter(Boolean).join(", "));
   }
 
   function sample(which: "nyc" | "sf") {
+    setLastIntake(undefined);
     const fd = new FormData();
     fd.set("sample", which);
     run(fd, which === "nyc" ? "418 Halsey Example St, Apt 3R, Brooklyn" : "2290 Example Ave, Unit 4, San Francisco");
   }
 
   if (phase === "working") return <Working address={address} steps={steps} notes={notes} searches={searches} />;
-  if (phase === "brief" && result) return <Brief result={result} onReset={() => { setResult(null); setPhase("intake"); }} />;
-  return <Intake onSubmit={submit} onSample={sample} error={error} />;
+  if (phase === "brief" && result) return <Brief result={result} onReset={() => { setResult(null); setError(undefined); setPhase("intake"); }} />;
+  return <Intake onSubmit={submit} onSample={sample} error={error} initial={error ? lastIntake : undefined} />;
 }

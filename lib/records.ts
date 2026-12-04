@@ -76,6 +76,37 @@ async function nycRecords(place: Place, number: string, streetKey: string): Prom
       lines: heat.slice(0, 4).map((r) => `${day(r.created_date)}: ${r.descriptor ?? "heat/hot water"} (${(r.status ?? "").toLowerCase()})`),
     });
   }
+  // Who registered the building with HPD: owner and managing agent.
+  const regWhere = `zip='${q(place.zip)}' AND housenumber='${q(number)}' AND upper(streetname) like '%${q(streetKey)}%'`;
+  const reg = await socrata(
+    `https://data.cityofnewyork.us/resource/tesw-yqqr.json?$where=${encodeURIComponent(regWhere)}&$order=lastregistrationdate%20DESC&$limit=1`,
+  );
+  const regId = reg?.[0]?.registrationid;
+  if (regId) {
+    const contacts = await socrata(
+      `https://data.cityofnewyork.us/resource/feu5-w2e2.json?registrationid=${encodeURIComponent(regId)}&$limit=50`,
+    );
+    const role: Record<string, string> = {
+      CorporateOwner: "Owner (company)",
+      IndividualOwner: "Owner",
+      HeadOfficer: "Head officer",
+      Agent: "Managing agent",
+      SiteManager: "Site manager",
+    };
+    const lines = (contacts ?? [])
+      .filter((c) => role[c.type])
+      .map((c) => `${role[c.type]}: ${c.corporationname || [c.firstname, c.lastname].filter(Boolean).join(" ") || "name not listed"}`);
+    if (lines.length) {
+      out.push({
+        source: "HPD building registration",
+        sourceUrl: "https://hpdonline.nyc.gov/hpdonline/",
+        found: true,
+        total: lines.length,
+        lines: [...new Set(lines)].slice(0, 6),
+        kind: "list",
+      });
+    }
+  }
   return out;
 }
 

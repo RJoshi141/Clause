@@ -8,7 +8,7 @@ export type StepState = "pending" | "active" | "done" | "skipped";
 
 const STEPS: { id: StepId; label: string }[] = [
   { id: "place", label: "Finding the laws for your neighborhood" },
-  { id: "lease", label: "Reading your lease" },
+  { id: "lease", label: "Reading your lease and photos" },
   { id: "records", label: "Looking up your building's record" },
   { id: "research", label: "Checking the latest rules" },
   { id: "brief", label: "Writing your brief" },
@@ -44,7 +44,7 @@ export function Working({
         <p className="text-ink-2">{address}</p>
         <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] sm:text-4xl">Checking your case</h1>
         <p className="mt-3 text-ink-2">
-          This usually takes under a minute. We&rsquo;re reading the actual rules, not guessing.
+          This takes a minute or two. We&rsquo;re reading the actual rules, not guessing.
         </p>
 
         <div aria-hidden className="mt-10 rounded-[3px] bg-paper p-6 font-serif text-[14px] leading-[1.9] text-ink-3 shadow-[0_1px_0_#c9cfca,0_14px_30px_-18px_rgba(21,32,43,.25)]">

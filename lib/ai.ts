@@ -59,20 +59,28 @@ const caseFileTool: Anthropic.Tool = {
           required: ["title", "quote", "topic", "concern", "note"],
         },
       },
+      conditions: {
+        type: "array",
+        description: "From the photos only: short factual observations about the unit's condition, e.g. 'Black mold around the bathroom vent'. Empty if no photos.",
+        items: { type: "string" },
+      },
     },
-    required: ["clauses"],
+    required: ["clauses", "conditions"],
   },
 };
 
-export async function readLease(files: Upload[], intake: Intake, place: Place): Promise<CaseFile> {
-  const blocks: Anthropic.ContentBlockParam[] = files.map((f) =>
+export async function readDocuments(files: Upload[], photos: Upload[], intake: Intake, place: Place): Promise<CaseFile> {
+  const toBlock = (f: Upload): Anthropic.ContentBlockParam =>
     f.mediaType === "application/pdf"
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name }
       : {
           type: "image",
           source: { type: "base64", media_type: f.mediaType as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: f.data },
-        },
-  );
+        };
+  const blocks: Anthropic.ContentBlockParam[] = [
+    ...(files.length ? [{ type: "text" as const, text: "LEASE AND DOCUMENTS:" }, ...files.map(toBlock)] : []),
+    ...(photos.length ? [{ type: "text" as const, text: "PHOTOS OF THE APARTMENT'S CONDITION:" }, ...photos.map(toBlock)] : []),
+  ];
 
   const res = await anthropic().messages.create({
     model: MODEL,
@@ -88,7 +96,7 @@ export async function readLease(files: Upload[], intake: Intake, place: Place): 
           ...blocks,
           {
             type: "text",
-            text: `These are a tenant's lease pages and related documents. The unit is in ${placeLabel(place)} (${place.city === "sf" ? "California" : "New York"}). Their issue: ${issueLabel(intake.issue)}. "${intake.details}". Save the case file, picking the clauses most relevant to this issue and any that may conflict with ${place.cityName} or ${place.state} tenant law.`,
+            text: `These are a tenant's documents${photos.length ? " and photos of their apartment" : ""}. The unit is in ${placeLabel(place)} (${place.city === "sf" ? "California" : "New York"}). Their issue: ${issueLabel(intake.issue)}. "${intake.details}". Save the case file: pick the lease clauses most relevant to this issue and any that may conflict with ${place.cityName} or ${place.state} tenant law, and describe what the photos show about the unit's condition. If there's no lease, leave clauses empty.`,
           },
         ],
       },
@@ -96,8 +104,7 @@ export async function readLease(files: Upload[], intake: Intake, place: Place): 
   });
 
   const use = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-  const input = (use?.input ?? {}) as Partial<CaseFile>;
-  return { ...input, clauses: input.clauses ?? [], hasLease: true };
+  return normalizeCaseFile(use?.input, files.length > 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -116,17 +123,17 @@ const briefTool: Anthropic.Tool = {
   input_schema: {
     type: "object",
     properties: {
-      headline: { type: "string", description: "One sentence, the bottom line, under 25 words" },
-      summary: { type: "string", description: "2–3 sentences: where the tenant stands and the most important move" },
+      headline: { type: "string", description: "The bottom line in plain words, under 14 words" },
+      summary: { type: "string", description: "Max 2 short sentences: where they stand and the most important move" },
       rights: {
         type: "array",
-        description: "3–6 rights that apply to this situation",
+        description: "3–5 rights that apply to this situation, most important first",
         items: {
           type: "object",
           properties: {
-            title: { type: "string", description: "The right, as a short statement" },
-            plain: { type: "string", description: "What it means for them, 1–2 sentences" },
-            why: { type: "string", description: "Why it applies to their facts" },
+            title: { type: "string", description: "The right, under 8 words" },
+            plain: { type: "string", description: "What it means for them, one sentence under 30 words" },
+            why: { type: "string", description: "Why it applies to their facts, one short sentence" },
             strength: { type: "string", enum: ["clear", "likely", "depends"] },
             citation,
           },
@@ -184,7 +191,7 @@ const briefTool: Anthropic.Tool = {
       },
       steps: {
         type: "array",
-        description: "Ordered next steps, 3–6, starting with what to do today",
+        description: "Ordered next steps, 3–5, starting with what to do today. Titles under 6 words.",
         items: {
           type: "object",
           properties: {
@@ -208,6 +215,24 @@ const briefTool: Anthropic.Tool = {
           required: ["name", "helpsWith"],
         },
       },
+      answers: {
+        type: "array",
+        description: "One entry per question the tenant asked, in the same order. Empty if they asked none.",
+        items: {
+          type: "object",
+          properties: {
+            question: { type: "string" },
+            verdict: { type: "string", enum: ["yes", "no", "depends"], description: "The short answer" },
+            answer: { type: "string", description: "Max 2 sentences. Use their numbers (rent, dates) when estimating costs." },
+            citation,
+          },
+          required: ["question", "verdict", "answer"],
+        },
+      },
+      complaint: {
+        type: "string",
+        description: "2–3 sentence factual description the tenant can paste into a 311 or city complaint form. Empty if the issue isn't something to report to the city.",
+      },
       letter: {
         type: "string",
         description: "A short, firm, polite letter from the tenant to the landlord about this issue, citing the law. Use [brackets] for anything unknown. Plain text with line breaks.",
@@ -221,9 +246,24 @@ const briefTool: Anthropic.Tool = {
         },
       },
     },
-    required: ["headline", "summary", "rights", "leaseFlags", "building", "options", "steps", "contacts", "letter", "sources"],
+    required: ["headline", "summary", "rights", "leaseFlags", "building", "options", "steps", "contacts", "answers", "complaint", "letter", "sources"],
   },
 };
+
+function factsLines(intake: Intake): string {
+  const f = intake.facts;
+  const rows = [
+    f.tenantName && `Tenant: ${f.tenantName}`,
+    f.landlord && `Landlord: ${f.landlord}`,
+    f.leaseStart && `Lease started: ${f.leaseStart}`,
+    (f.monthToMonth || f.leaseEnd) && `Lease ends: ${f.monthToMonth ? "month-to-month / ongoing" : f.leaseEnd}`,
+    f.rentStart && `Rent at move-in: ${f.rentStart}`,
+    f.rentNow && `Rent now: ${f.rentNow}`,
+    f.deposit && `Deposit paid: ${f.deposit}`,
+    f.originalTenant && `Original tenant on the lease: ${f.originalTenant}`,
+  ].filter(Boolean);
+  return rows.length ? `\nLEASE FACTS THE TENANT ENTERED\n${rows.map((r) => `- ${r}`).join("\n")}\n` : "";
+}
 
 function briefPrompt(intake: Intake, place: Place, caseFile: CaseFile, records: RecordsSummary[]) {
   const today = new Date().toLocaleDateString("en-US", { dateStyle: "long", timeZone: place.city === "sf" ? "America/Los_Angeles" : "America/New_York" });
@@ -237,9 +277,12 @@ TENANT'S SITUATION
 - In their words: "${intake.details}"
 - Started: ${intake.startedOn || "not given"}
 - The tenant ${contacted}.
+${factsLines(intake)}
+QUESTIONS THEY WANT ANSWERED
+${intake.questions.length ? intake.questions.map((q, i) => `${i + 1}. ${q}`).join("\n") : "None."}
 
-CASE FILE FROM THEIR LEASE
-${caseFile.hasLease ? JSON.stringify(caseFile, null, 2) : "No lease uploaded. Don't invent lease terms."}
+CASE FILE FROM THEIR LEASE AND PHOTOS
+${caseFile.hasLease || caseFile.conditions.length ? JSON.stringify(caseFile, null, 2) : "No lease or photos uploaded. Don't invent lease terms."}
 
 BUILDING RECORDS FROM CITY OPEN DATA
 ${records.length ? records.map((r) => `${r.source}: ${r.total} found${r.open !== undefined ? `, ${r.open} open` : ""}\n${r.lines.map((l) => `  - ${l}`).join("\n")}`).join("\n") : "Lookup unavailable; use search instead."}
@@ -248,14 +291,15 @@ ${GROUNDING[place.city]}
 
 WHAT TO DO
 1. Search to confirm the current rules for this exact issue in ${place.cityName} and ${place.state}, and anything that changed recently. Prefer: ${OFFICIAL_SOURCES[place.city].join("; ")}.
-2. Search for this building by address: code violations, tenant reviews (e.g. Openigloo, Yelp, Reddit), news about the landlord. Reviews are anecdotal; label them that way.
-3. Call submit_brief.`;
+2. Search for this building by address: code violations, tenant reviews (e.g. Openigloo, Yelp, Reddit), news about the owner or landlord. Reviews are anecdotal; label them that way.${intake.issue === "landlord" ? " This tenant mainly wants to know about the landlord: dig deeper here (owner, other buildings, lawsuits, news)." : ""}
+3. Answer each of their questions with a verdict and a short answer specific to their lease and city.
+4. Call submit_brief.`;
 }
 
 const SYSTEM = `You are Clause, a tenant-rights research assistant for renters in San Francisco and New York City.
 
 How you write:
-- Second person, plain words, short sentences. A stressed renter on a phone should get it in one read.
+- Second person, plain words, short sentences. A stressed renter on a phone should get it in one read. Be brief: respect every length limit in the schema.
 - Every right cites a specific law or official page. Only use URLs you actually found or that are well-established official pages. Never invent a URL.
 - Be honest about strength: "clear" only when the law plainly covers their facts; "depends" when key facts are missing (say which).
 - This is legal information, not legal advice. Don't tell them they "should sue." Lay out options, what each involves and what it can get them, and point to free legal help.
@@ -318,18 +362,145 @@ export async function writeBrief(
   throw new Error("The research didn't finish. Try again.");
 }
 
-function normalizeBrief(raw: unknown): Brief {
-  const b = (raw ?? {}) as Partial<Brief>;
+/* ------------------------------------------------------------------ */
+/* Response cleanup                                                    */
+/* ------------------------------------------------------------------ */
+// Model output usually matches the schema, but a field can arrive as a JSON
+// string, a single object, or be missing. Coerce everything so the UI never
+// receives the wrong shape.
+
+type Obj = Record<string, unknown>;
+
+function parseMaybe(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  const t = v.trim();
+  if (!/^[[{]/.test(t)) return v;
+  try {
+    return JSON.parse(t);
+  } catch {
+    return v;
+  }
+}
+
+function list(v: unknown): Obj[] {
+  const x = parseMaybe(v);
+  if (Array.isArray(x)) return x.map(parseMaybe).filter((i): i is Obj => !!i && typeof i === "object" && !Array.isArray(i));
+  if (x && typeof x === "object") return [x as Obj];
+  return [];
+}
+
+function obj(v: unknown): Obj {
+  const x = parseMaybe(v);
+  return x && typeof x === "object" && !Array.isArray(x) ? (x as Obj) : {};
+}
+
+function str(v: unknown): string {
+  if (typeof v === "string") return v.trim();
+  if (typeof v === "number") return String(v);
+  return "";
+}
+
+function optStr(v: unknown): string | undefined {
+  return str(v) || undefined;
+}
+
+function url(v: unknown): string | undefined {
+  const u = str(v);
+  return /^https?:\/\//.test(u) ? u : undefined;
+}
+
+function toCitation(v: unknown) {
+  if (typeof v === "string") return { label: v };
+  const c = obj(v);
+  return { label: str(c.label) || str(c.title), url: url(c.url) };
+}
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(v as T) ? (v as T) : fallback;
+}
+
+export function normalizeCaseFile(raw: unknown, hasLease = true): CaseFile {
+  const c = obj(raw);
   return {
-    headline: b.headline ?? "",
-    summary: b.summary ?? "",
-    rights: b.rights ?? [],
-    leaseFlags: b.leaseFlags ?? [],
-    building: { summary: b.building?.summary ?? "", signals: b.building?.signals ?? [] },
-    options: b.options ?? [],
-    steps: b.steps ?? [],
-    contacts: b.contacts ?? [],
-    letter: b.letter ?? "",
-    sources: b.sources ?? [],
+    tenant: optStr(c.tenant),
+    landlord: optStr(c.landlord),
+    address: optStr(c.address),
+    unit: optStr(c.unit),
+    rent: optStr(c.rent),
+    deposit: optStr(c.deposit),
+    leaseStart: optStr(c.leaseStart),
+    leaseEnd: optStr(c.leaseEnd),
+    leaseType: optStr(c.leaseType),
+    rentRegulation: optStr(c.rentRegulation),
+    clauses: list(c.clauses)
+      .map((x) => ({
+        title: str(x.title),
+        quote: str(x.quote),
+        topic: str(x.topic),
+        concern: oneOf(x.concern, ["ok", "review", "conflict"] as const, "review"),
+        note: str(x.note),
+      }))
+      .filter((x) => x.title && x.quote),
+    conditions: (Array.isArray(parseMaybe(c.conditions)) ? (parseMaybe(c.conditions) as unknown[]) : []).map(str).filter(Boolean),
+    hasLease,
+  };
+}
+
+export function normalizeBrief(raw: unknown): Brief {
+  const b = obj(raw);
+  const building = obj(b.building);
+  return {
+    headline: str(b.headline) || "Here's where you stand.",
+    summary: str(b.summary),
+    rights: list(b.rights)
+      .map((r) => ({
+        title: str(r.title),
+        plain: str(r.plain),
+        why: str(r.why),
+        strength: oneOf(r.strength, ["clear", "likely", "depends"] as const, "depends"),
+        citation: toCitation(r.citation),
+      }))
+      .filter((r) => r.title),
+    leaseFlags: list(b.leaseFlags)
+      .map((f) => ({
+        clause: str(f.clause),
+        quote: str(f.quote),
+        problem: str(f.problem),
+        citation: f.citation ? toCitation(f.citation) : undefined,
+      }))
+      .filter((f) => f.clause && f.problem),
+    building: {
+      summary: str(building.summary) || (typeof b.building === "string" ? b.building : ""),
+      signals: list(building.signals)
+        .map((s) => ({
+          label: str(s.label),
+          detail: str(s.detail),
+          url: url(s.url),
+          kind: oneOf(s.kind, ["record", "review", "news"] as const, "record"),
+        }))
+        .filter((s) => s.label),
+    },
+    options: list(b.options)
+      .map((o) => ({ name: str(o.name), when: str(o.when), outcome: str(o.outcome), effort: str(o.effort), url: url(o.url) }))
+      .filter((o) => o.name),
+    steps: list(b.steps)
+      .map((s) => ({ title: str(s.title), detail: str(s.detail), when: optStr(s.when) }))
+      .filter((s) => s.title),
+    contacts: list(b.contacts)
+      .map((c) => ({ name: str(c.name), helpsWith: str(c.helpsWith), phone: optStr(c.phone), url: url(c.url) }))
+      .filter((c) => c.name),
+    letter: str(b.letter),
+    complaint: str(b.complaint),
+    answers: list(b.answers)
+      .map((a) => ({
+        question: str(a.question),
+        verdict: oneOf(a.verdict, ["yes", "no", "depends"] as const, "depends"),
+        answer: str(a.answer),
+        citation: a.citation ? toCitation(a.citation) : undefined,
+      }))
+      .filter((a) => a.question && a.answer),
+    sources: list(b.sources)
+      .map((s) => ({ title: str(s.title) || str(s.url), url: url(s.url) ?? "" }))
+      .filter((s) => s.url),
   };
 }

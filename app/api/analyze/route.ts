@@ -1,13 +1,13 @@
-import { readLease, writeBrief, type Upload } from "@/lib/ai";
+import { readDocuments, writeBrief, type Upload } from "@/lib/ai";
 import { resolvePlace } from "@/lib/places";
 import { lookupBuilding } from "@/lib/records";
 import { SAMPLES } from "@/lib/samples";
-import type { CaseFile, Intake, IssueId, LandlordContact, StreamEvent } from "@/lib/types";
+import type { CaseFile, Intake, IssueId, LandlordContact, LeaseFacts, StreamEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const MAX_FILES = 6;
+const MAX_FILES = 10;
 const MAX_BYTES = 24 * 1024 * 1024;
 const ACCEPTED = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"]);
 
@@ -58,35 +58,50 @@ async function analyze(form: FormData, send: (e: StreamEvent) => void) {
     details: String(form.get("details") ?? "").trim().slice(0, 2000),
     startedOn: String(form.get("startedOn") ?? "") || undefined,
     contacted: (String(form.get("contacted") ?? "not-yet") as LandlordContact),
+    questions: parseJson<unknown[]>(form.get("questions"), [])
+      .filter((q): q is string => typeof q === "string" && q.trim().length > 0)
+      .map((q) => q.trim().slice(0, 300))
+      .slice(0, 5),
+    facts: cleanFacts(parseJson<Record<string, unknown>>(form.get("facts"), {})),
   };
 
   const place = resolvePlace(intake.zip);
   if (!place) throw new UserError("Clause covers San Francisco and New York City ZIP codes for now.");
   if (!intake.address) throw new UserError("Enter your street address so we can look up your building.");
 
-  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length > MAX_FILES) throw new UserError(`Upload up to ${MAX_FILES} files.`);
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) throw new UserError("Files are over 24 MB together. Try fewer pages or smaller photos.");
-  const bad = files.find((f) => !ACCEPTED.has(f.type));
+  const getFiles = (k: string) => form.getAll(k).filter((f): f is File => f instanceof File && f.size > 0);
+  const files = getFiles("files");
+  const photos = getFiles("photos");
+  const all = [...files, ...photos];
+  if (all.length > MAX_FILES) throw new UserError(`Upload up to ${MAX_FILES} files in total.`);
+  if (all.reduce((n, f) => n + f.size, 0) > MAX_BYTES) throw new UserError("Files are over 24 MB together. Try fewer pages or smaller photos.");
+  const bad = all.find((f) => !ACCEPTED.has(f.type));
   if (bad) throw new UserError(`${bad.name} isn't a PDF or image. Upload a PDF, JPG or PNG.`);
 
   // 1. Lease and building records run in parallel.
   send({ type: "step", id: "place", state: "done", note: `${place.neighborhood}, ${place.city === "sf" ? "San Francisco" : place.borough}` });
 
-  const leasePromise: Promise<CaseFile> = files.length
+  const toUpload = async (f: File): Promise<Upload> => ({
+    name: f.name,
+    mediaType: f.type,
+    data: Buffer.from(await f.arrayBuffer()).toString("base64"),
+  });
+
+  const leasePromise: Promise<CaseFile> = all.length
     ? (async () => {
         send({ type: "step", id: "lease", state: "active" });
-        const uploads: Upload[] = await Promise.all(
-          files.map(async (f) => ({ name: f.name, mediaType: f.type, data: Buffer.from(await f.arrayBuffer()).toString("base64") })),
-        );
-        const cf = await readLease(uploads, intake, place);
+        const cf = await readDocuments(await Promise.all(files.map(toUpload)), await Promise.all(photos.map(toUpload)), intake, place);
         const flagged = cf.clauses.filter((c) => c.concern !== "ok").length;
-        send({ type: "step", id: "lease", state: "done", note: `${cf.clauses.length} clauses pulled, ${flagged} to look at` });
+        const parts = [
+          files.length && `${flagged} clause${flagged === 1 ? "" : "s"} to look at`,
+          photos.length && `${photos.length} photo${photos.length === 1 ? "" : "s"} reviewed`,
+        ].filter(Boolean);
+        send({ type: "step", id: "lease", state: "done", note: parts.join(", ") });
         return cf;
       })()
     : (async () => {
-        send({ type: "step", id: "lease", state: "skipped", note: "No lease uploaded" });
-        return { clauses: [], hasLease: false };
+        send({ type: "step", id: "lease", state: "skipped", note: "No lease or photos uploaded" });
+        return { clauses: [], conditions: [], hasLease: false };
       })();
 
   const recordsPromise = (async () => {
@@ -122,8 +137,8 @@ async function playSample(which: "nyc" | "sf", send: (e: StreamEvent) => void) {
   const s = SAMPLES[which];
   const queries =
     which === "nyc"
-      ? ["NYC heat season requirements 2026 HPD", "HP action Housing Court heat repairs", "418 Halsey Example St Brooklyn tenant reviews"]
-      : ["San Francisco DBI housing inspection mold leak", "SF Rent Board decrease in housing services petition", "2290 Example Ave San Francisco tenant reviews"];
+      ? ["NYC heat season requirements HPD", "NY Real Property Law 227-e breaking a lease", "418 Halsey Example St Brooklyn landlord reviews"]
+      : ["San Francisco DBI inspection mold leak", "SF short-term rental rules tenants sublet", "2290 Example Ave San Francisco tenant reviews"];
 
   send({ type: "step", id: "place", state: "done", note: `${s.place.neighborhood}, ${which === "sf" ? "San Francisco" : s.place.borough}` });
   send({ type: "step", id: "lease", state: "active" });
@@ -131,7 +146,7 @@ async function playSample(which: "nyc" | "sf", send: (e: StreamEvent) => void) {
   await wait(1400);
   send({ type: "step", id: "records", state: "done", note: `${s.records.reduce((n, r) => n + r.total, 0)} city records found` });
   await wait(900);
-  send({ type: "step", id: "lease", state: "done", note: `${s.caseFile.clauses.length} clauses pulled, ${s.caseFile.clauses.filter((c) => c.concern !== "ok").length} to look at` });
+  send({ type: "step", id: "lease", state: "done", note: `${s.caseFile.clauses.filter((c) => c.concern !== "ok").length} clauses to look at, ${s.caseFile.conditions.length ? "photos reviewed" : "no photos"}` });
   send({ type: "step", id: "research", state: "active" });
   for (const q of queries) {
     await wait(1100);
@@ -144,6 +159,31 @@ async function playSample(which: "nyc" | "sf", send: (e: StreamEvent) => void) {
 }
 
 class UserError extends Error {}
+
+function parseJson<T>(v: FormDataEntryValue | null, fallback: T): T {
+  if (typeof v !== "string" || !v) return fallback;
+  try {
+    return JSON.parse(v) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function cleanFacts(raw: Record<string, unknown>): LeaseFacts {
+  const s = (k: string) => (typeof raw[k] === "string" ? (raw[k] as string).trim().slice(0, 120) || undefined : undefined);
+  const orig = raw.originalTenant;
+  return {
+    tenantName: s("tenantName"),
+    landlord: s("landlord"),
+    leaseStart: s("leaseStart"),
+    leaseEnd: s("leaseEnd"),
+    monthToMonth: raw.monthToMonth === true,
+    rentNow: s("rentNow"),
+    rentStart: s("rentStart"),
+    deposit: s("deposit"),
+    originalTenant: orig === "yes" || orig === "no" || orig === "unsure" ? orig : undefined,
+  };
+}
 
 function friendlyError(err: unknown): string {
   if (err instanceof UserError) return err.message;
