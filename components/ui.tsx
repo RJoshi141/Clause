@@ -12,7 +12,8 @@ export function Mark({ className = "" }: { className?: string }) {
 export function Header({ children }: { children?: ReactNode }) {
   return (
     <header className="no-print mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-      <a href="/" className="text-xl">
+      {/* A plain link (not client navigation) so it reloads to a fresh start, under the Pages base path too. */}
+      <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} className="text-xl" aria-label="Clause home">
         <Mark />
       </a>
       <div className="flex items-center gap-2">{children}</div>
