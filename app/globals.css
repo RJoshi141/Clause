@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fog: #eceeeb;
+  --color-paper: #ffffff;
+  --color-ink: #15202b;
+  --color-ink-2: #4b5661;
+  --color-ink-3: #77818a;
+  --color-rule: #d3d8d4;
+  --color-pen: #2b44c8;
+  --color-pen-soft: #e6e9fb;
+  --color-hl: #ffe35c;
+  --color-hl-soft: #fff4b8;
+  --color-red: #b8372b;
+  --color-red-soft: #fbe9e6;
+  --color-green: #2f7a52;
+
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-fog);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "kern", "liga", "tnum" 0;
+  }
+  ::selection {
+    background: var(--color-hl);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pen);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+/* A highlighter stroke: slightly uneven, like a real marker. */
+.hl {
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.2em,
+    var(--color-hl) 0.35em,
+    color-mix(in srgb, var(--color-hl) 88%, white) 50%,
+    var(--color-hl) calc(100% - 0.35em),
+    transparent calc(100% - 0.2em)
+  );
+  background-size: 100% 78%;
+  background-position: 0 62%;
+  background-repeat: no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0 0.15em;
+}
+.hl-red {
+  text-decoration: underline wavy var(--color-red);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* The one orchestrated motion: a marker sweeping across lease lines while we read. */
+@keyframes sweep {
+  from { background-size: 0% 78%; }
+  to { background-size: 100% 78%; }
+}
+@keyframes fadein {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.hl-sweep {
+  animation: sweep 1.1s cubic-bezier(0.6, 0.05, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-sweep { animation: none; }
+  * { scroll-behavior: auto !important; }
+}
+
+/* Ballpoint margin note. */
+.pen-note {
+  color: var(--color-pen);
+  border-left: 2px solid var(--color-pen);
+}
+
+@media print {
+  html { background: white; }
+  .no-print { display: none !important; }
+  .print-plain { box-shadow: none !important; border-color: #ccc !important; }
+  a { color: inherit; text-decoration: underline; }
+}

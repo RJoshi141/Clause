@@ -1,0 +1,83 @@
+"use client";
+
+import { useState } from "react";
+import { Brief } from "@/components/Brief";
+import { Intake, type IntakeValues } from "@/components/Intake";
+import { Working, type StepState } from "@/components/Working";
+import type { Result, StepId, StreamEvent } from "@/lib/types";
+
+type Phase = "intake" | "working" | "brief";
+
+export default function Home() {
+  const [phase, setPhase] = useState<Phase>("intake");
+  const [address, setAddress] = useState("");
+  const [steps, setSteps] = useState<Partial<Record<StepId, StepState>>>({});
+  const [notes, setNotes] = useState<Partial<Record<StepId, string>>>({});
+  const [searches, setSearches] = useState<string[]>([]);
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState<string>();
+
+  async function run(body: FormData, label: string) {
+    setError(undefined);
+    setSteps({});
+    setNotes({});
+    setSearches([]);
+    setAddress(label);
+    setPhase("working");
+    window.scrollTo({ top: 0 });
+
+    try {
+      const res = await fetch("/api/analyze", { method: "POST", body });
+      if (!res.body) throw new Error("No response");
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const e = JSON.parse(line) as StreamEvent;
+          if (e.type === "step") {
+            setSteps((s) => ({ ...s, [e.id]: e.state }));
+            if (e.note) setNotes((n) => ({ ...n, [e.id]: e.note }));
+          } else if (e.type === "search") {
+            setSearches((q) => [...q, e.query]);
+          } else if (e.type === "result") {
+            setResult(e.result);
+            setPhase("brief");
+            window.scrollTo({ top: 0 });
+            return;
+          } else if (e.type === "error") {
+            throw new Error(e.message);
+          }
+        }
+      }
+      throw new Error("The check stopped before it finished. Try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setPhase("intake");
+    }
+  }
+
+  function submit(v: IntakeValues) {
+    const fd = new FormData();
+    for (const k of ["zip", "address", "unit", "issue", "details", "startedOn", "contacted"] as const) fd.set(k, v[k]);
+    v.files.forEach((f) => fd.append("files", f));
+    run(fd, [v.address, v.unit].filter(Boolean).join(", "));
+  }
+
+  function sample(which: "nyc" | "sf") {
+    const fd = new FormData();
+    fd.set("sample", which);
+    run(fd, which === "nyc" ? "418 Halsey Example St, Apt 3R, Brooklyn" : "2290 Example Ave, Unit 4, San Francisco");
+  }
+
+  if (phase === "working") return <Working address={address} steps={steps} notes={notes} searches={searches} />;
+  if (phase === "brief" && result) return <Brief result={result} onReset={() => { setResult(null); setPhase("intake"); }} />;
+  return <Intake onSubmit={submit} onSample={sample} error={error} />;
+}
